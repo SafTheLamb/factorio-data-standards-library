@@ -6,7 +6,7 @@ local fds_shared = {}
 
 ---Gets the given recipe if it exists, either by name (e.g. "iron-gear-wheel"), or the literal recipe prototype itself.
 ---This may seem odd, but this allows many functions to accept either a recipe name, or modify a recipe that hasn't been added to data.raw.recipes
----@param recipe_in string|data.RecipePrototype 
+---@param recipe_in string|data.RecipePrototype?
 ---@param required any
 ---@return data.RecipePrototype?
 ---@return string?

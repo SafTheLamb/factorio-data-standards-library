@@ -489,13 +489,37 @@ end
 -------------------------------------------------------------------------- Results
 ---@section results
 
+---Internal function to merge the second result into the first result, summing their output.
+---NOTE: Currently does not account for probability.
+---@param target_result data.ItemProductPrototype|data.FluidProductPrototype
+---@param merge_result data.ItemProductPrototype|data.FluidProductPrototype
+---@private
+local function combine_results(target_result, merge_result)
+	local has_minmax = target_result.amount_min or target_result.amount_max or merge_result.amount_min or merge_result.amount_max
+	if has_minmax then
+		target_result.amount_min = (target_result.amount_min or target_result.amount or 0) + (merge_result.amount_min or merge_result.amount or 0)
+		target_result.amount_max = (target_result.amount_max or target_result.amount or 0) + (merge_result.amount_max or merge_result.amount or 0)
+		target_result.amount = nil
+	else
+		target_result.amount = (target_result.amount or 0) + (merge_result.amount or 0)
+	end
+end
+
 ---Gets the requested recipe result, if it exists.
----@param recipe_in string|data.RecipePrototype The recipe or name of the recipe to search.
+---NOTE: The result is returned in `name,object` format.
+---
+---**Examples:**
+---```lua
+---local frep = require("__fdsl__.lib.recipe")
+---local result_name,result = frep.get_result("advanced-oil-processing", "light-oil")
+---log(serpent.block(result))
+---```
+---@param recipe_in string|data.RecipePrototype? The recipe or name of the recipe to search.
 ---@param result_id string|integer Name or index of the result to find.
 ---@return integer|nil result_index Index of the result in recipe.results.
 ---@return data.FluidProductPrototype|data.ItemProductPrototype? result_prototype The result prototype, if it exists.
 function fds_recipe.get_result(recipe_in, result_id)
-	local recipe, recipe_name = find_recipe(recipe_in)
+	local recipe,_ = find_recipe(recipe_in)
 	if recipe then
 		if recipe.results == nil then
 			return nil
@@ -517,6 +541,12 @@ end
 --  new_result (ResultPrototype table): ResultPrototype to add.
 --  allow_combine (optional, boolean): If false, will assert if a conflicting result exists.
 --  new_index (optional, int): If set and new_result is unique, inserts the result at this index.
+---Adds the provided result to the given recipe.
+---@param recipe_in string|data.RecipePrototype Recipe to modify.
+---@param new_result string|data.ItemProductPrototype|data.FluidProductPrototype
+---@param allow_combine boolean? If false, will assert if a conflicting result exists.
+---@param new_index integer?
+---@return boolean|table
 function fds_recipe.add_result(recipe_in, new_result, allow_combine, new_index)
 	assert(type(new_result) == "table", string.format("fds_recipe.add_result: new_result must be an ResultPrototype"))
 	local recipe, recipe_name = find_recipe(recipe_in)
@@ -547,11 +577,10 @@ end
 ---@param result_name string
 ---@param modifiers any
 ---@return (data.FluidProductPrototype|data.ItemProductPrototype)?
-function fds_recipe.modify_result(recipe_in, result_name, modifiers)
+function fds_recipe.modify_result(recipe, result_name, modifiers)
 	assert(type(modifiers) == "table")
-	local recipe, recipe_name = find_recipe(recipe_in)
-	local _,result = fds_recipe.get_result(recipe, result_name)
-	assert(result or not FDS_ASSERT, string.format("fds_recipe.modify_result: recipe `%s` does not have result `%s`.", recipe_name, result_name))
+	local found_recipe, recipe_name = find_recipe(recipe)
+	local _,result = fds_recipe.get_result(found_recipe, result_name)
 	if result then
 		for key,val in pairs(modifiers) do
 			result[key] = val
@@ -561,9 +590,9 @@ function fds_recipe.modify_result(recipe_in, result_name, modifiers)
 end
 
 ---Scales the set of properties on the given result of a recipe.
----@param recipe_in any
----@param result_name any
----@param scalars any
+---@param recipe_in string|data.RecipePrototype?
+---@param result_name string
+---@param scalars number|table<string,number>
 ---@return data.FluidProductPrototype|data.ItemProductPrototype|nil
 function fds_recipe.scale_result(recipe_in, result_name, scalars)
 	local _,result = fds_recipe.get_result(recipe_in, result_name)
@@ -587,7 +616,7 @@ function fds_recipe.scale_result(recipe_in, result_name, scalars)
 		else
 			for key,scalar in pairs(scalars) do
 				assert(type(scalar) == "number")
-				assert(type(result[key]) == "number" or not FDS_ASSERT)
+				assert(type(result[key]) == "number")
 				if result[key] then
 					result[key] = result[key] * scalar
 				end
@@ -598,34 +627,34 @@ function fds_recipe.scale_result(recipe_in, result_name, scalars)
 	return nil
 end
 
-local function combine_results(target_result, merge_result)
-	assert(target_result and merge_result)
-	if target_result.amount_min or target_result.amount_max or merge_result.amount_min or merge_result.amount_max then
-		target_result.amount_min = (target_result.amount_min or target_result.amount or 0) + (merge_result.amount_min or merge_result.amount or 0)
-		target_result.amount_max = (target_result.amount_max or target_result.amount or 0) + (merge_result.amount_max or merge_result.amount or 0)
-		target_result.amount = nil
-	else
-		target_result.amount = (target_result.amount or 0) + (merge_result.amount or 0)
-	end
-end
-
---- Replaces.
----@param recipe_in string|data.RecipePrototype
+---Replaces the given result of a recipe with a new result.
+---You can either replace the item without modifying the other properties, or specify an entirely new result definition.
+---
+---**Example:**
+---```
+---local frep = require("__fdsl__.lib.recipe")
+---frep.replace_result("advanced-oil-processing", "petroleum-gas", "steam")
+---frep.replace_result("kovarex-enrichment-process", "uranium-235", {type="item", name="fish", amount=100})
+---```
+---@param recipe string|data.RecipePrototype?
 ---@param old_result_name string Name of result to replace (eg "iron-plate")
 ---@param new_result string|data.ItemProductPrototype|data.FluidProductPrototype Result to replace with. If an ResultPrototype is provided, replaces the whole thing. If a string, changes the result name.
----@param no_combine boolean? If false, will assert if an existing result conflicts with new_result. If FDS_ASSERT is set, allow_combine must be true to avoid assert.
-function fds_recipe.replace_result(recipe_in, old_result_name, new_result, no_combine)
-	local recipe, recipe_name = find_recipe(recipe_in)
-	if recipe and recipe_name then
-		local old_index,old_result = fds_recipe.get_result(recipe_in, old_result_name)
-		assert(not FDS_ASSERT or (type(old_result) == "table" and old_index ~= nil), string.format("fds_recipe.replace_result: recipe `%s` does not have result `%s`", recipe_name, old_result_name))
-
+---@param no_combine boolean? If true, will abort if an existing result conflicts with new_result.
+---@return data.ProductPrototype?
+function fds_recipe.replace_result(recipe, old_result_name, new_result, no_combine)
+	recipe = find_recipe(recipe)
+	if recipe and recipe.results then
+		local old_index,old_result = fds_recipe.get_result(recipe, old_result_name)
+		
 		if old_index and old_result then
 			local result_name = type(new_result) == "string" and new_result or new_result.name
-			local _,conflict = fds_recipe.get_result(recipe_name, result_name)
-
+			local _,conflict = fds_recipe.get_result(recipe, result_name)
+			
 			if conflict then
-				assert(no_combine ~= true and (no_combine == false or not FDS_ASSERT), string.format("fds_recipe.replace_result: recipe `%s` has a conflicting result `%s` that already exists", recipe_name, conflict.name))
+				if no_combine == true then
+					return nil
+				end
+
 				if type(new_result) == "table" then
 					combine_results(conflict, new_result)
 				else
@@ -647,11 +676,27 @@ function fds_recipe.replace_result(recipe_in, old_result_name, new_result, no_co
 	end
 end
 
-function fds_recipe.reorder_result(recipe_in, result_name, new_index)
-	local recipe, recipe_name = find_recipe(recipe_in)
-	if recipe then
-		for i,result in pairs(recipe.results or {}) do
+---Change the order of the provided result from the given recipe.
+---@param recipe data.RecipePrototype|string? The recipe to modify.
+---@param result_name string The result to reorder.
+---@param new_index integer The new index, clamped to [1,#recipe.results].
+function fds_recipe.reorder_result(recipe, result_name, new_index)
+	recipe = find_recipe(recipe)
+	if recipe and recipe.results then
+		if new_index < 1 then
+			new_index = 1
+		elseif new_index > #recipe.results then
+			-- Clamp the index
+			new_index = #recipe.results
+		end
+
+		for i,result in pairs(recipe.results) do
 			if result.name == result_name then
+				if new_index == i then
+					-- Index already matches
+					return true
+				end
+
 				table.insert(recipe.results, new_index, result)
 				if new_index <= i then
 					table.remove(recipe.results, i + 1)

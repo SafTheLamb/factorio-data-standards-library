@@ -63,9 +63,10 @@ end
 ---@param merge_tech_in string|data.TechnologyPrototype Technology that receives all effects from the first technology
 ---@param remove_merged_tech boolean? Default true
 function fds_technology.merge_technology(target_tech_in, merge_tech_in, remove_merged_tech)
-	local merge_tech, merge_name = find_tech(merge_tech_in)
 	local target_tech, target_name = find_tech(target_tech_in)
+	local merge_tech, merge_name = find_tech(merge_tech_in)
 	if target_tech and merge_tech then
+		assert(target_name and merge_name)
 		for _,effect in pairs(merge_tech.effects or {}) do
 			fds_technology.add_effect(target_tech, effect)
 		end
@@ -87,6 +88,7 @@ end
 function fds_technology.remove_technology(tech_in)
 	local technology, tech_name = find_tech(tech_in)
 	if technology then
+		assert(tech_name)
 		local child_techs = fds_technology.find_by_prereq(tech_name)
 		for _,child in pairs(child_techs) do
 			fds_technology.remove_prereq(child, tech_name)
@@ -136,7 +138,7 @@ end
 
 function fds_technology.has_any_prereq_recursive(tech_in, prereq_map)
 	local technology, tech_name = find_tech(tech_in)
-	fds_assert.ensure(data.raw.technology[tech_name], "fds_technology.has_prereq_recursive: Technology `%s` does not exist", tech_name)
+	fds_assert.ensure(technology, "fds_technology.has_prereq_recursive: Technology `%s` does not exist", tech_name)
 	local open_list = util.table.deepcopy(technology.prerequisites or {})
 	local visit_list = {}
 	local i = 0

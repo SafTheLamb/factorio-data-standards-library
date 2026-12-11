@@ -6,7 +6,7 @@ function fds_util.get_prototype(prototype_type, prototype_name)
 		if prototypes and prototypes[prototype_name] then
 			return prototypes[prototype_name]
 		end
-  	end
+		end
 end
 
 function fds_util.hide_prototype(prototype_type, prototype_name)
@@ -18,14 +18,29 @@ function fds_util.hide_prototype(prototype_type, prototype_name)
 end
 
 function fds_util.hide_all_prototypes(prototype_name)
-  for _,prototype_table in pairs(data.raw) do
-    for _,prototype in pairs(prototype_table) do
-      if prototype.name == prototype_name then
-        prototype.hidden = true
-        prototype.next_upgrade = nil
-      end
-    end
-  end
+	for _,prototype_table in pairs(data.raw) do
+		for _,prototype in pairs(prototype_table) do
+			if prototype.name == prototype_name then
+				prototype.hidden = true
+				prototype.next_upgrade = nil
+			end
+		end
+	end
+end
+
+function fds_util.change_subgroups(prototype_name, subgroup_name, order)
+	for _,prototype_table in pairs(data.raw) do
+		for _,prototype in pairs(prototype_table) do
+			if prototype.name == prototype_name then
+				if subgroup_name and prototype.subgroup then
+					prototype.subgroup = subgroup_name
+				end
+				if order and prototype.order then
+					prototype.order = order
+				end
+			end
+		end
+	end
 end
 
 return fds_util
