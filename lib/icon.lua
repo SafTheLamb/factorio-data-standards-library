@@ -79,7 +79,13 @@ end
 
 ---Constructs an icon for the given prototype, if it exists. Supports prototypes with multiple icons.
 ---This returns an unpacked list of icons, so you can use this within the icons={} definition.
----e.g: recipe.icons = {{icon="__modname__/graphics/icons/red-circle.png"}, fds_icon.make_corner_icon("item", "blue-circle", fds_icon.alignment.top_left)}
+---**Example:**
+---```
+---recipe.icons = {
+---    {icon="__my-mod__/graphics/icons/red-circle.png"},
+---    fds_icon.make_corner_icon("item", "blue-circle", fds_icon.alignment.top_left)
+---}
+---```
 ---@param prototype_type string|nil Type of the prototype to get the icon from, or nil to use an image file directly.
 ---@param prototype_name string Name of the prototype to get the icon from, or the mod-relative filepath.
 ---@param alignment fds_icon.alignment Which "corner" to put the sub-icon in.
@@ -89,7 +95,7 @@ end
 function fds_icon.make_corner_icon(prototype_type, prototype_name, alignment, scale, shift_amount)
 	scale = scale or 0.5
 	shift_amount = shift_amount or (16 * (1 - scale))
-	local shift = {x=0, y=0}
+	local shift = {x=0, y=0} ---@as data.Vector
 
 	if fds_icon.is_left_alignment(alignment) then
 		shift.x = -shift_amount
@@ -102,7 +108,7 @@ function fds_icon.make_corner_icon(prototype_type, prototype_name, alignment, sc
 		shift.y = shift_amount
 	end
 	if not prototype_type then
-		return fds_icon.adjust_icon({icon=prototype_name, draw_background=true}, scale, shift)
+		return fds_icon.adjust_icon({icon=prototype_name, draw_background=true}, scale, shift) ---@as data.IconData
 	end
 	local prototype = data.raw[prototype_type] and data.raw[prototype_type][prototype_name]
 	if not prototype and defines.prototypes[prototype_type] then
@@ -113,7 +119,7 @@ function fds_icon.make_corner_icon(prototype_type, prototype_name, alignment, sc
 	end
 	if prototype then
 		if type(prototype) == "string" then
-			return fds_icon.adjust_icon({icon=prototype, draw_background=true}, scale, shift)
+			return fds_icon.adjust_icon({icon=prototype, draw_background=true}, scale, shift) ---@as data.IconData
 		else
 			if not (prototype.icon or prototype.icons) and prototype_type == "recipe" then
 				---@cast prototype data.RecipePrototype
@@ -126,17 +132,17 @@ function fds_icon.make_corner_icon(prototype_type, prototype_name, alignment, sc
 					end
 				end
 			end
-			assert(prototype.icon or prototype.icons)
 			if prototype.icons then
-				local icons = util.table.deepcopy(prototype.icons)
-				assert(icons)
-				fds_icon.adjust_icon(icons, scale, shift)
+				local icons = util.table.deepcopy(prototype.icons) ---@as data.IconData[]
+				assert(#icons > 1)
 				icons[1].draw_background = true
-				return table.unpack(icons)
+
+				fds_icon.adjust_icon(icons, scale, shift)
+				return table.unpack(icons) ---@as data.IconData
 			elseif prototype.icon then
 				--This could be anything, but assume it has the typical prototype icon definition.
 				---@cast prototype data.ItemPrototype
-				return fds_icon.adjust_icon({icon=prototype.icon, icon_size=prototype.icon_size, draw_background=true}, scale, shift)
+				return fds_icon.adjust_icon({icon=prototype.icon, icon_size=prototype.icon_size, draw_background=true}, scale, shift) ---@as data.IconData
 			end
 		end
 	end
